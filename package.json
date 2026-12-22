@@ -1,0 +1,63 @@
+{
+  "name": "ai-overview-tracker",
+  "version": "0.1.0",
+  "description": "Track which brands and domains Google's AI Overviews mention and cite for your queries, per country, and what changed since the last run. Self-hosted GEO / AI visibility tracker: CLI and Node library, CSV and HTML reports. By ProxyHat.",
+  "keywords": [
+    "ai-overview",
+    "ai-overviews",
+    "google-ai-overview",
+    "ai-overview-tracker",
+    "geo",
+    "generative-engine-optimization",
+    "aeo",
+    "ai-visibility",
+    "brand-monitoring",
+    "seo",
+    "rank-tracker",
+    "serp",
+    "web-scraping",
+    "residential-proxy"
+  ],
+  "homepage": "https://github.com/ProxyHatCom/ai-overview-tracker",
+  "bugs": "https://github.com/ProxyHatCom/ai-overview-tracker/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ProxyHatCom/ai-overview-tracker.git"
+  },
+  "license": "MIT",
+  "author": "ProxyHat (https://proxyhat.com)",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "ai-overview-tracker": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "google-serp-api": "^0.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
