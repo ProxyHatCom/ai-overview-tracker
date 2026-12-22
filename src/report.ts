@@ -95,7 +95,7 @@ export function runText(run: Run, diff?: RunDiff, width = 100): string {
   out.push("");
   const qw = Math.min(44, Math.max(12, ...run.observations.map((o) => o.query.length)));
   for (const o of run.observations) {
-    const state = !answered(o) ? o.status.toUpperCase() : o.aio ? (o.sources.length ? `AIO · ${o.sources.length} sources` : "AIO · sources not captured") : "no AIO";
+    const state = !answered(o) ? o.status.toUpperCase() : o.aio ? (o.sources.length ? `AIO · ${o.sources.length} sources` : "AIO · sources not captured") + (o.incomplete ? " · incomplete" : "") : "no AIO";
     out.push(`${o.country}  ${pad(clip(o.query, qw), qw)}  ${state}`);
     if (!answered(o) && o.error) out.push(`    ${clip(o.error, width - 4)}`);
     const bc = brandCell(o);
@@ -173,7 +173,7 @@ function queryRow(o: Observation, change: Change | undefined): string {
   const state = !answered(o)
     ? `<span class="tag fail">${esc(o.status)}</span>`
     : o.aio
-      ? `<span class="tag yes">AI Overview</span>`
+      ? `<span class="tag yes">AI Overview</span>${o.incomplete ? `<span class="tag chg">incomplete</span>` : ""}`
       : `<span class="tag none">no overview</span>`;
   const brands = o.brands
     .map((b) => {

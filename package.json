@@ -1,6 +1,6 @@
 {
   "name": "ai-overview-tracker",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Track which brands and domains Google's AI Overviews mention and cite for your queries, per country, and what changed since the last run. Self-hosted GEO / AI visibility tracker: CLI and Node library, CSV and HTML reports. By ProxyHat.",
   "keywords": [
     "ai-overview",
@@ -53,7 +53,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "google-serp-api": "^0.2.1"
+    "google-serp-api": "^0.2.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

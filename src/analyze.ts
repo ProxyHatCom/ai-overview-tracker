@@ -114,6 +114,7 @@ export function observe(r: SearchResult, brands: Brand[]): Observation {
     ...(failed && r.error ? { error: r.error } : {}),
     aio: Boolean(ao),
     ...(ao ? { text } : {}),
+    ...(ao?.incomplete ? { incomplete: true as const } : {}),
     sources,
     domains,
     unresolved_sources: sources.filter((s) => !s.domain).length,

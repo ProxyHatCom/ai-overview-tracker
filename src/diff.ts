@@ -3,9 +3,10 @@ import type { BrandChange, Change, Observation, Run, RunDiff } from "./types.js"
 
 /**
  * How many sources of this overview are unknown to us: cards whose link did not resolve, or all of
- * them when the page was read before Google had drawn the source cards (an overview with none).
+ * them when the page was read before Google had drawn the source cards (an overview with none or
+ * one marked incomplete).
  */
-const blind = (o: Observation) => o.unresolved_sources > 0 || (o.aio && o.sources.length === 0);
+const blind = (o: Observation) => o.unresolved_sources > 0 || Boolean(o.incomplete) || (o.aio && o.sources.length === 0);
 
 const key = (o: Observation) => `${o.country}\u0000${o.query}`;
 
@@ -15,7 +16,7 @@ const key = (o: Observation) => `${o.country}\u0000${o.query}`;
  * Source domains are compared only when both runs had an overview — when one appears or goes away,
  * that is the change, and its `aio` field says so. When some sources of one run have no resolved
  * link, or its overview was captured without any sources, domains missing on that side are not
- * reported as gained or lost.
+ * reported as gained or lost. The same goes for mentions missing from an incomplete overview.
  */
 export function diffRuns(prev: Run, cur: Run): RunDiff {
   const before = new Map(prev.observations.map((o) => [key(o), o]));
@@ -40,7 +41,8 @@ export function diffRuns(prev: Run, cur: Run): RunDiff {
       // results were measured differently, so a difference would say nothing about Google.
       if (!p || redefined.has(b.name)) continue;
       const bc: BrandChange = { name: b.name };
-      if (p.mentioned !== b.mentioned) bc.mentioned = b.mentioned ? "gained" : "lost";
+      // An unfinished text may stop before the brand: its "not mentioned" proves nothing.
+      if (p.mentioned !== b.mentioned && !(b.mentioned ? was.incomplete : now.incomplete)) bc.mentioned = b.mentioned ? "gained" : "lost";
       // A source whose link did not resolve has no domain: with such sources on one side,
       // "cited" there may be a false "no", so a change in that direction is not reported.
       if (p.cited !== b.cited && !(b.cited ? blind(was) : blind(now))) bc.cited = b.cited ? "gained" : "lost";

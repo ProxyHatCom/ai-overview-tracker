@@ -63,6 +63,8 @@ export interface Observation {
   aio: boolean;
   /** The overview text. */
   text?: string;
+  /** Google did not finish writing the overview in time: text and sources may be cut short. */
+  incomplete?: true;
   sources: Source[];
   /** Distinct domains among the sources, in order of first appearance. */
   domains: string[];
