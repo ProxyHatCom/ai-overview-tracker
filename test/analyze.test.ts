@@ -99,10 +99,21 @@ describe("observe", () => {
     expect(bad.error).toMatch(/refused/);
     expect(bad.brands.every((b) => !b.mentioned && !b.cited)).toBe(true);
   });
-  it("does not treat a link flagged unresolved as the source", () => {
-    const u = observe(result("q", "us", { text: "t", refs: [{ title: "x", link: "https://acme.com", resolved: false }] }), CONFIG.brands);
-    expect(u.sources[0]!.domain).toBeUndefined();
-    expect(u.brands[0]!.cited).toBe(false);
+  it("takes the site of an unresolved source from its card, but not as a link", () => {
+    const u = observe(
+      result("q", "us", {
+        text: "t",
+        refs: [
+          { title: "x", link: "https://www.google.com/goto?url=abc", resolved: false },
+          { title: "y", link: "https://www.acme.com", resolved: false },
+        ],
+      }),
+      CONFIG.brands,
+    );
+    expect(u.sources[0]).toEqual({ position: 1, title: "x" });
+    expect(u.sources[1]).toEqual({ position: 2, title: "y", domain: "acme.com" });
+    expect(u.unresolved_sources).toBe(1);
+    expect(u.brands[0]).toMatchObject({ cited: true, position: 2 });
   });
 });
 

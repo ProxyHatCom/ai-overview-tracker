@@ -35,7 +35,7 @@ export interface Source {
   site?: string;
   /** Real URL of the source, when it could be resolved. */
   link?: string;
-  /** Hostname of `link` without `www.`. */
+  /** Hostname of the source without `www.`: from `link`, or from the card when the link did not resolve. */
   domain?: string;
 }
 
@@ -68,8 +68,10 @@ export interface Observation {
   sources: Source[];
   /** Distinct domains among the sources, in order of first appearance. */
   domains: string[];
-  /** Sources whose link could not be resolved to a real URL (they have no `domain`). */
+  /** Sources whose site is unknown: the link did not resolve and the card does not show it (no `domain`). */
   unresolved_sources: number;
+  /** Sources Google announced but did not load in time; they are not in `sources`. Absent when none. */
+  missing_sources?: number;
   brands: BrandResult[];
   /** Domains of the ordinary results, by position. */
   organic: { position: number; domain: string }[];

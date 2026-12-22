@@ -27,7 +27,7 @@ Options for run:
       --country <list>  countries to search from: us,gb,de         default us
       --hl <lang>       interface language                         default: each country's
       --concurrency <n> searches at once, 1-3 (one Chrome each)    default 1
-      --no-resolve      do not resolve source links (faster, but most sources lose their domain)
+      --no-resolve      do not resolve source links (faster, but no source URLs and some domains missing)
       --json            print the run as JSON instead of the table
 
 Common:

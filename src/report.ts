@@ -1,4 +1,5 @@
 import { answered, summarize } from "./analyze.js";
+import { blind, gaps } from "./diff.js";
 import type { Change, Observation, Run, RunDiff, RunSummary } from "./types.js";
 
 // ---------- CSV ----------
@@ -20,11 +21,12 @@ function csv(rows: (string | number | boolean | undefined)[][]): string {
  * With no brands in the config: one row per query × country.
  */
 export function brandsCsv(run: Run): string {
-  const head = ["run", "query", "country", "status", "ai_overview", "brand", "mentioned", "cited", "source_position", "organic_position", "sources", "domains"];
+  const head = ["run", "query", "country", "status", "ai_overview", "brand", "mentioned", "cited", "source_position", "organic_position", "sources", "domains", "incomplete", "missing_sources", "unresolved_sources"];
   const rows: (string | number | boolean | undefined)[][] = [head];
   for (const o of run.observations) {
     const base = [run.id, o.query, o.country, o.status, o.aio];
-    const tail = [o.sources.length, o.domains.join(" ")];
+    // "false" for a brand is certain only when the overview was read whole: the last columns say so.
+    const tail = [o.sources.length, o.domains.join(" "), Boolean(o.incomplete), o.missing_sources ?? 0, o.unresolved_sources];
     if (!o.brands.length) rows.push([...base, "", "", "", "", "", ...tail]);
     for (const b of o.brands) {
       const known = answered(o);
@@ -101,7 +103,8 @@ export function runText(run: Run, diff?: RunDiff, width = 100): string {
     const bc = brandCell(o);
     if (bc) out.push(`    brands:  ${bc}`);
     if (o.domains.length) out.push(`    sources: ${clip(o.domains.join(", "), width - 13)}`);
-    if (o.aio && o.unresolved_sources) out.push(`    (${o.unresolved_sources} of ${o.sources.length} sources have no resolved link)`);
+    if (o.aio && o.unresolved_sources) out.push(`    (${o.unresolved_sources} of ${o.sources.length} sources: site unknown)`);
+    if (o.missing_sources) out.push(`    (${missingText(o.missing_sources)})`);
   }
   if (s.brands.length) {
     out.push("", `Brands (of ${s.with_aio} AI Overviews)`);
@@ -178,7 +181,7 @@ function queryRow(o: Observation, change: Change | undefined): string {
   const brands = o.brands
     .map((b) => {
       if (!answered(o) || !o.aio) return "";
-      if (!b.mentioned && !b.cited) return `<span class="tag none">${esc(b.name)}: absent</span>`;
+      if (!b.mentioned && !b.cited) return `<span class="tag none">${esc(b.name)}: ${o.incomplete ? "not found (incomplete)" : blind(o) ? "not found (sources incomplete)" : "absent"}</span>`;
       const how = [b.mentioned ? "mentioned" : "", b.cited ? `cited #${b.position ?? "?"}` : ""].filter(Boolean).join(" · ");
       return `<span class="tag yes">${esc(b.name)}: ${esc(how)}</span>`;
     })
@@ -196,7 +199,7 @@ function queryRow(o: Observation, change: Change | undefined): string {
     })
     .join("");
   const detail = o.aio
-    ? `<details><summary>Overview text and ${o.sources.length ? `${o.sources.length} sources` : "no sources captured"}</summary><div class="aio">${esc(o.text)}</div>${sources ? `<ol class="src">${sources}</ol>` : ""}</details>`
+    ? `<details><summary>Overview text and ${o.sources.length ? `${o.sources.length} sources` : "no sources captured"}</summary><div class="aio">${esc(o.text)}</div>${sources ? `<ol class="src">${sources}</ol>` : ""}${o.missing_sources ? `<div class="mut">${missingText(o.missing_sources)}</div>` : ""}</details>`
     : !answered(o) && o.error
       ? `<div class="mut">${esc(o.error)}</div>`
       : "";
@@ -218,6 +221,10 @@ export function htmlReport(runs: Run[], diff?: RunDiff): string {
   const before = sums.length > 1 ? sums[sums.length - 2] : undefined;
   const sameBrands = (a: Run, b: Run) => JSON.stringify(a.config.brands) === JSON.stringify(b.config.brands);
   const prev = before && !before.failed && !s.failed && before.searches === s.searches && sameBrands(runs[runs.length - 2]!, run) ? before : undefined;
+  // Likewise when an overview of either run was read only in part: what is missing there is not a loss.
+  const pair = prev ? [runs[runs.length - 2]!, run] : [];
+  const wholeText = pair.length > 0 && !pair.some((r) => gaps(r).captions || r.observations.some((o) => o.incomplete));
+  const wholeSources = pair.length > 0 && !pair.some((r) => gaps(r).sources || r.observations.some(blind));
   const changeFor = new Map((diff?.changes ?? []).map((c) => [`${c.country}\u0000${c.query}`, c]));
   const pct = s.answered ? Math.round((s.with_aio / s.answered) * 100) : 0;
 
@@ -232,11 +239,11 @@ export function htmlReport(runs: Run[], diff?: RunDiff): string {
   const brandRows = s.brands
     .map((b) => {
       const p = prev?.brands.find((x) => x.name === b.name);
-      return `<tr><td><b>${esc(b.name)}</b></td><td class="n">${b.visibility}%${delta(b.visibility, p?.visibility, " pt")}</td><td class="n">${b.mentioned}${delta(b.mentioned, p?.mentioned)}</td><td class="n">${b.cited}${delta(b.cited, p?.cited)}</td><td class="n">${b.avg_position ?? "—"}</td></tr>`;
+      return `<tr><td><b>${esc(b.name)}</b></td><td class="n">${b.visibility}%${delta(b.visibility, wholeText && wholeSources ? p?.visibility : undefined, " pt")}</td><td class="n">${b.mentioned}${delta(b.mentioned, wholeText ? p?.mentioned : undefined)}</td><td class="n">${b.cited}${delta(b.cited, wholeSources ? p?.cited : undefined)}</td><td class="n">${b.avg_position ?? "—"}</td></tr>`;
     })
     .join("");
   const brandTable = s.brands.length
-    ? `<h2>Brands</h2><p class="sub">Out of the ${s.with_aio} AI Overviews in this run. Visible = mentioned in the text or cited as a source.${prev ? " Coloured numbers: change since the previous run." : ""}</p><div class="scroll"><table><tr><th>Brand</th><th class="n">Visible</th><th class="n">Mentioned</th><th class="n">Cited</th><th class="n">Avg source #</th></tr>${brandRows}</table></div>`
+    ? `<h2>Brands</h2><p class="sub">Out of the ${s.with_aio} AI Overviews in this run. Visible = mentioned in the text or cited as a source.${wholeText || wholeSources ? " Coloured numbers: change since the previous run." : ""}</p><div class="scroll"><table><tr><th>Brand</th><th class="n">Visible</th><th class="n">Mentioned</th><th class="n">Cited</th><th class="n">Avg source #</th></tr>${brandRows}</table></div>`
     : "";
 
   const changes = diff
@@ -296,4 +303,9 @@ ${history}
 <footer>Made with <a href="https://github.com/ProxyHatCom/ai-overview-tracker">ai-overview-tracker</a> ${esc(run.tool_version)}. AI Overviews differ between visits and locations: one run is one observation, the trend over runs is the signal.</footer>
 </main></body></html>
 `;
+}
+
+/** "3 more sources did not load". */
+function missingText(n: number): string {
+  return `${Number(n)} more source${Number(n) === 1 ? "" : "s"} did not load`;
 }

@@ -5,6 +5,12 @@ import { runId } from "./store.js";
 import type { Observation, Run, TrackerInput } from "./types.js";
 import { VERSION } from "./version.js";
 
+/**
+ * Time for resolving the sources' links. Google holds each further link longer, up to half a
+ * minute and more for the last of ten; waiting costs no traffic.
+ */
+const RESOLVE_BUDGET_MS = 45_000;
+
 /** google-serp-api keeps at most three browsers; more workers would only wait with their timeout running. */
 export const MAX_CONCURRENCY = 3;
 
@@ -12,8 +18,8 @@ export interface TrackOptions {
   /** Searches running at once, 1–3 (the engine keeps at most three browsers). Default 1. */
   concurrency?: number;
   /**
-   * Resolve the sources' links to real URLs. Default true: without it most sources have no
-   * domain, because Google hides them behind redirects.
+   * Resolve the sources' links to real URLs. Default true: without it the sources have no links,
+   * and those whose card does not show the site have no domain either.
    */
   resolveLinks?: boolean;
   /** Give up on one search after this long. Default 120 s. */
@@ -21,7 +27,7 @@ export interface TrackOptions {
   /** Called after every search, e.g. for a progress line. */
   onObservation?: (o: Observation, done: number, total: number) => void;
   /** The search function; google-serp-api's `googleSearch` unless you bring your own. */
-  search?: (p: SearchParams, o?: { timeoutMs?: number }) => Promise<SearchResult>;
+  search?: (p: SearchParams, o?: { timeoutMs?: number; resolveBudgetMs?: number }) => Promise<SearchResult>;
   /** Stop starting new searches when this fires; the ones done so far are returned. */
   signal?: AbortSignal;
 }
@@ -67,17 +73,18 @@ export async function track(config: TrackerInput, opts: TrackOptions = {}): Prom
       const job = jobs[i];
       if (!job) return;
       const t0 = Date.now();
-      let res: SearchResult;
-      try {
-        res = await search(
-          { q: job.query, gl: job.country, ...(cfg.hl ? { hl: cfg.hl } : {}), num: 10, resolve_links: opts.resolveLinks ?? true },
-          { timeoutMs: opts.timeoutMs ?? 120_000 },
-        );
-      } catch (err) {
-        res = failedResult(job.query, job.country, cfg.hl, t0, err instanceof Error ? err.message : String(err));
-      }
       // The stored query and country are the ones asked for, whatever the search echoes back.
-      const o = { ...observe(res, cfg.brands), query: job.query, country: job.country };
+      const stored = (res: SearchResult): Observation => ({ ...observe(res, cfg.brands), query: job.query, country: job.country });
+      let o: Observation;
+      try {
+        const res = await search(
+          { q: job.query, gl: job.country, ...(cfg.hl ? { hl: cfg.hl } : {}), num: 10, resolve_links: opts.resolveLinks === false ? false : "sources" },
+          { timeoutMs: opts.timeoutMs ?? 120_000, resolveBudgetMs: RESOLVE_BUDGET_MS },
+        );
+        o = stored(res);
+      } catch (err) {
+        o = stored(failedResult(job.query, job.country, cfg.hl, t0, err instanceof Error ? err.message : String(err)));
+      }
       results[i] = o;
       done++;
       try {

@@ -30,7 +30,7 @@ describe("track", () => {
         },
       },
     );
-    expect(calls).toEqual(["us:a:10:true", "us:b:10:true", "de:a:10:true", "de:b:10:true"]);
+    expect(calls).toEqual(["us:a:10:sources", "us:b:10:sources", "de:a:10:sources", "de:b:10:sources"]);
     expect(r.observations.map((o) => [o.country, o.query, o.status, o.aio])).toEqual([
       ["us", "a", "ok", true],
       ["us", "b", "blocked", false],

@@ -30,11 +30,11 @@ describe("csv", () => {
   });
   it("writes one row per brand and leaves failed searches blank", () => {
     const lines = brandsCsv(B).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("run,query,country,status,ai_overview,brand,mentioned,cited,source_position,organic_position,sources,domains");
+    expect(lines[0]).toBe("run,query,country,status,ai_overview,brand,mentioned,cited,source_position,organic_position,sources,domains,incomplete,missing_sources,unresolved_sources");
     expect(lines).toHaveLength(5);
-    expect(lines[1]).toBe("2026-12-23T01-00-00Z,best crm,us,ok,true,Acme,true,true,1,1,2,acme.com");
-    expect(lines[2]).toBe("2026-12-23T01-00-00Z,best crm,us,ok,true,Globex,true,false,,,2,acme.com");
-    expect(lines[3]).toBe("2026-12-23T01-00-00Z,crm pricing,us,blocked,false,Acme,,,,,0,");
+    expect(lines[1]).toBe("2026-12-23T01-00-00Z,best crm,us,ok,true,Acme,true,true,1,1,2,acme.com,false,0,1");
+    expect(lines[2]).toBe("2026-12-23T01-00-00Z,best crm,us,ok,true,Globex,true,false,,,2,acme.com,false,0,1");
+    expect(lines[3]).toBe("2026-12-23T01-00-00Z,crm pricing,us,blocked,false,Acme,,,,,0,,false,0,0");
   });
   it("writes one row per source", () => {
     const lines = sourcesCsv(B).trimEnd().split("\r\n");
@@ -78,7 +78,7 @@ describe("runText", () => {
     expect(t).toContain("2 searches · 1 with an AI Overview · 0 without · 1 failed");
     expect(t).toContain("brands:  Acme (mentioned, cited #1); Globex (mentioned)");
     expect(t).toContain("BLOCKED");
-    expect(t).toContain("(1 of 2 sources have no resolved link)");
+    expect(t).toContain("(1 of 2 sources: site unknown)");
     expect(t).toContain("Changes 2026-12-22T01-00-00Z → 2026-12-23T01-00-00Z (1 compared, 1 skipped)");
   });
 });

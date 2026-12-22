@@ -6,7 +6,7 @@ import { answered, mentions, normalizeDomain, observe } from "../src/analyze.js"
 import { normalizeConfig } from "../src/config.js";
 import { diffRuns } from "../src/diff.js";
 import { compareRunIds, loadRun, loadRuns, saveRun } from "../src/store.js";
-import { htmlReport } from "../src/report.js";
+import { htmlReport, runText } from "../src/report.js";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { track } from "../src/track.js";
 import { result, run } from "./helpers.js";
@@ -90,6 +90,13 @@ describe("edge cases found in review", () => {
     const A = run("2026-12-22T01-00-00Z", [result("q", "us", { text: "x", refs: [{ title: "a", link: "https://acme.com/1" }, { title: "b", link: "https://acme.com/2" }] })]);
     const B = run("2026-12-23T01-00-00Z", [result("q", "us", { text: "x", refs: [{ title: "a" }, { title: "b", link: "https://acme.com/2" }] })]);
     expect(diffRuns(A, B).changes).toEqual([]);
+  });
+
+  it("does not report losses when some source cards never loaded", () => {
+    const A = run("2026-12-22T01-00-00Z", [result("q", "us", { text: "x", refs: [{ title: "a", link: "https://acme.com/" }, { title: "b", link: "https://b.com/" }] })]);
+    const B = run("2026-12-23T01-00-00Z", [result("q", "us", { text: "x", refs: [{ title: "b", link: "https://b.com/" }], missing: 1 })]);
+    expect(diffRuns(A, B).changes).toEqual([]);
+    expect(runText(B)).toContain("(1 more source did not load)");
   });
 
   it("does not call sources lost when an overview was captured without any", () => {

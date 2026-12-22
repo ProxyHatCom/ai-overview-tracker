@@ -14,7 +14,7 @@ export interface Ref {
 export function result(
   q: string,
   gl: string,
-  o: { status?: SearchResult["search_metadata"]["status"]; text?: string; refs?: Ref[]; organic?: string[]; error?: string; incomplete?: true } = {},
+  o: { status?: SearchResult["search_metadata"]["status"]; text?: string; refs?: Ref[]; organic?: string[]; error?: string; incomplete?: true; missing?: number } = {},
 ): SearchResult {
   return {
     search_metadata: {
@@ -31,6 +31,7 @@ export function result(
           ai_overview: {
             text: o.text ?? "",
             ...(o.incomplete ? { incomplete: true as const } : {}),
+            ...(o.missing ? { missing_references: o.missing } : {}),
             references: (o.refs ?? []).map((r) => ({
               title: r.title,
               ...(r.source ? { source: r.source } : {}),

@@ -120,7 +120,7 @@ Everything is written to `./aio-tracker` (change with `--dir`):
 |---|---|
 | `runs/<time>.json` | the full run: every AI Overview's text, sources, brands, status. One file per run, never rewritten |
 | `report.html` | the latest run, changes since the previous one, history of each brand over the last 60 runs. One file, no scripts, opens offline |
-| `brands.csv` | one row per query × country × brand: `mentioned`, `cited`, `source_position`, `organic_position` |
+| `brands.csv` | one row per query × country × brand: `mentioned`, `cited`, `source_position`, `organic_position`; the last columns say whether the overview or its sources were read only in part |
 | `sources.csv` | one row per source of every AI Overview: position, domain, site, title, link |
 
 What the words mean:
@@ -150,7 +150,7 @@ ai-overview-tracker diff [<run> <run>]      what changed between two runs (defau
 | `--country <list>` | countries to search from: `us,gb,de` | `us` |
 | `--hl <lang>` | interface language | each country's |
 | `--concurrency <n>` | searches at once, 1–3, one Chrome each | `1` |
-| `--no-resolve` | do not resolve source links: faster, but most sources lose their domain | |
+| `--no-resolve` | do not resolve source links: faster, but no source URLs, and some sources stay without a domain | |
 | `--json` | print the run (or the diff) as JSON | |
 | `-d, --dir <dir>` | where runs and reports live | `./aio-tracker` |
 
@@ -203,12 +203,14 @@ const html = htmlReport([...runs, saved], prev ? diffRuns(prev, saved) : undefin
 
 - **One run is one observation.** Google gives different AI Overviews to different visitors, places and minutes — the example above changed in three minutes. Read the trend over many runs, not a single difference.
 - **AI Overviews only.** Google's separate AI Mode tab, Gemini, ChatGPT and Perplexity are not tracked.
-- **Only what the page shows.** The tool opens a collapsed overview and reads the answer and the source cards it finds on the page — 8 to 10 per overview in our latest runs. Sources that Google loads only after further clicks may be missing, and the text sometimes includes interface labels.
+- **Only what the page shows.** The tool opens a collapsed overview and reads the answer and the source cards it finds on the page — 8 to 10 per overview in our latest runs. It waits for all the cards Google announces; if some never load, the report says how many, and no citation is reported as lost. Also, the text sometimes includes interface labels.
 - **An overview can come back unfinished.** Google writes it in steps. The tool waits for the end, but if Google does not finish within about 12 seconds the run keeps what is there and marks it "incomplete". Brands named further down may be missing from it, so mentions and sources absent from an incomplete overview are never reported as lost.
-- **Ads are not mentions.** Google places "Sponsored" blocks inside some overviews. They are left out of the text and the sources, so a brand that only advertises there is not counted. Runs made with 0.1.1 or earlier may still contain such text, which can show up once as a lost mention.
+- **Some sources may lack a link.** Google hides source URLs behind redirects and answers each further one more slowly, up to half a minute and more for the last. The tool opens the sources' redirects for up to 45 seconds per search. A source that does not make it keeps its domain when the card shows the site (icon, or a YouTube/Reddit label), so it still counts as a citation, but has no `link`. One with neither is shown as "link not resolved" and is never used to report a lost citation.
+- **Ads are not mentions.** Google places "Sponsored" blocks inside some overviews. They are left out of the text and the sources, so a brand that only advertises there is not counted. Captions of video cards are left out too.
 - **A mention is a text match.** The tool does not understand the sentence: "avoid Acme" counts as a mention, and a short alias that is also a common word ("Monday", "Notion") will match that word too. Choose aliases with care.
 - **Domains are hostnames.** `en.wikipedia.org` and `de.wikipedia.org` are counted separately; only `www.` is dropped. A brand's subdomains do count as the brand.
-- **Slow by nature.** A search takes 15–30 seconds in a real browser, longer when Google makes it switch IPs. 100 queries in one country is about half an hour at the default concurrency.
+- **The first run after an update is compared with care.** Runs made with 0.1.2 or earlier did not note sources that failed to load, and could count ads or video captions as text. When one side of a comparison is such a run, new sources, new citations and lost mentions are not reported.
+- **Slow by nature.** A search takes 20–60 seconds in a real browser, longer when Google makes it switch IPs; most of it goes into opening the sources' links. 100 queries in one country is an hour or more at the default concurrency.
 - **Google may refuse.** Without residential IPs most searches fail. The tool switches exits but does not solve captchas; refused searches are reported as failed, not hidden.
 - **Country, not city.** The proxy exit decides the city inside the country; the report shows where each search was seen from.
 - **Google changes its page.** When the markup moves, AI Overviews can go undetected until [google-serp-api](https://github.com/ProxyHatCom/google-serp-api) is updated. A sudden drop to zero overviews across all queries is the sign; please open an issue.

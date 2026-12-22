@@ -18,7 +18,7 @@ export function domainOf(link: string | undefined): string | undefined {
 function isGoogleRedirect(link: string): boolean {
   try {
     const u = new URL(link);
-    return /(^|\.)google\.[a-z.]+$/.test(u.hostname) && /^\/(goto|url|search)\b/.test(u.pathname);
+    return /(^|\.)google\.[a-z.]+$/.test(u.hostname) && /^\/(goto|url|search)\/?$/.test(u.pathname);
   } catch {
     return false;
   }
@@ -47,21 +47,32 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+const UNSPACED_CLASS = "[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}]";
+const UNSPACED = new RegExp(UNSPACED_CLASS, "u");
+/** A letter or digit that would make the term part of a longer word. */
+const WORD_CHAR = `(?!${UNSPACED_CLASS})[\\p{L}\\p{N}]`;
+/** Korean writes particles onto the name: 삼성은, Notion을. */
+const KOREAN_PARTICLE =
+  "(?:은|는|이|가|을|를|의|에|에서|에게|로|으로|와|과|도|만|부터|까지|보다|처럼|이나|나|이라|라|이며|며|이다|입니다)+(?![\\p{L}\\p{N}])";
+
+/** One spelling for what looks the same: composed letters, straight apostrophes. */
+function plain(s: string): string {
+  return s.normalize("NFC").replace(/[\u2018\u2019\u02bc]/g, "'");
+}
 
 /**
  * True when `term` stands in `text` as a word of its own, in any case: `Acme` matches "Acme's plan"
  * and "(acme)", not "Acmeology". Spaces in the term match any whitespace.
  */
 export function mentions(text: string, term: string): boolean {
-  const t = term.trim();
+  const t = plain(term.trim());
   if (!t) return false;
   const body = t.split(/\s+/).map(escapeRegExp).join("\\s+");
   // Scripts written without spaces have no word edges to check: トヨタ in "トヨタは" is a mention.
   const chars = [...t];
-  const before = UNSPACED.test(chars[0]!) ? "" : "(?<![\\p{L}\\p{N}])";
-  const after = UNSPACED.test(chars[chars.length - 1]!) ? "" : "(?![\\p{L}\\p{N}])";
-  return new RegExp(`${before}${body}${after}`, "iu").test(text);
+  const before = UNSPACED.test(chars[0]!) ? "" : `(?<!${WORD_CHAR})`;
+  const after = UNSPACED.test(chars[chars.length - 1]!) ? "" : `(?:(?!${WORD_CHAR})|(?=${KOREAN_PARTICLE}))`;
+  return new RegExp(`${before}${body}${after}`, "iu").test(plain(text));
 }
 
 function brandTerms(b: Brand): string[] {
@@ -90,13 +101,17 @@ export function observe(r: SearchResult, brands: Brand[]): Observation {
   const failed = m.status !== "ok";
   const ao = failed ? undefined : r.ai_overview;
   const sources: Source[] = (ao?.references ?? []).map((ref, i) => {
-    const link = ref.link && ref.link_resolved && !isGoogleRedirect(ref.link) ? ref.link : undefined;
-    const domain = domainOf(link);
+    // An unresolved source may still come with its site's origin, read from the card: that is
+    // enough to know who is cited, but it is not the page, so it is not stored as the link.
+    const outside = ref.link && !isGoogleRedirect(ref.link) ? ref.link : undefined;
+    const domain = domainOf(outside);
+    const link = ref.link_resolved ? outside : undefined;
     return {
       position: i + 1,
       title: ref.title,
       ...(ref.source ? { site: ref.source } : {}),
-      ...(link && domain ? { link, domain } : {}),
+      ...(link && domain ? { link } : {}),
+      ...(domain ? { domain } : {}),
     };
   });
   const domains = [...new Set(sources.map((s) => s.domain).filter((d): d is string => Boolean(d)))];
@@ -118,6 +133,7 @@ export function observe(r: SearchResult, brands: Brand[]): Observation {
     sources,
     domains,
     unresolved_sources: sources.filter((s) => !s.domain).length,
+    ...(ao?.missing_references ? { missing_sources: ao.missing_references } : {}),
     // Without an overview the text and sources are empty, so only the organic position can be set.
     brands: brands.map((b) => brandResult(b, text, sources, organic)),
     organic,
