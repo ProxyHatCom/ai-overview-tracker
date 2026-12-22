@@ -95,7 +95,7 @@ export function runText(run: Run, diff?: RunDiff, width = 100): string {
   out.push("");
   const qw = Math.min(44, Math.max(12, ...run.observations.map((o) => o.query.length)));
   for (const o of run.observations) {
-    const state = !answered(o) ? o.status.toUpperCase() : o.aio ? `AIO · ${o.sources.length} sources` : "no AIO";
+    const state = !answered(o) ? o.status.toUpperCase() : o.aio ? (o.sources.length ? `AIO · ${o.sources.length} sources` : "AIO · sources not captured") : "no AIO";
     out.push(`${o.country}  ${pad(clip(o.query, qw), qw)}  ${state}`);
     if (!answered(o) && o.error) out.push(`    ${clip(o.error, width - 4)}`);
     const bc = brandCell(o);
@@ -196,7 +196,7 @@ function queryRow(o: Observation, change: Change | undefined): string {
     })
     .join("");
   const detail = o.aio
-    ? `<details><summary>Overview text and ${o.sources.length} sources</summary><div class="aio">${esc(o.text)}</div>${sources ? `<ol class="src">${sources}</ol>` : ""}</details>`
+    ? `<details><summary>Overview text and ${o.sources.length ? `${o.sources.length} sources` : "no sources captured"}</summary><div class="aio">${esc(o.text)}</div>${sources ? `<ol class="src">${sources}</ol>` : ""}</details>`
     : !answered(o) && o.error
       ? `<div class="mut">${esc(o.error)}</div>`
       : "";

@@ -103,7 +103,7 @@ async function cmdRun(v: Record<string, unknown>): Promise<number> {
       resolveLinks: !v["no-resolve"],
       signal: stop.signal,
       onObservation: (o, done, n) => {
-        const state = !answered(o) ? o.status : o.aio ? `AI Overview, ${o.sources.length} sources` : "no AI Overview";
+        const state = !answered(o) ? o.status : o.aio ? `AI Overview, ${o.sources.length || "no"} sources` : "no AI Overview";
         err(`[${done}/${n}] ${o.country} "${o.query}" — ${state} (${o.seconds}s)`);
       },
     });

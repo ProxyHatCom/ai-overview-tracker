@@ -92,6 +92,13 @@ describe("edge cases found in review", () => {
     expect(diffRuns(A, B).changes).toEqual([]);
   });
 
+  it("does not call sources lost when an overview was captured without any", () => {
+    const A = run("2026-12-22T01-00-00Z", [result("q", "us", { text: "Acme", refs: [{ title: "a", link: "https://acme.com/" }] })]);
+    const B = run("2026-12-23T01-00-00Z", [result("q", "us", { text: "Acme" })]);
+    expect(diffRuns(A, B).changes).toEqual([]);
+    expect(diffRuns(B, A).changes).toEqual([]);
+  });
+
   it("shows no totals delta against a run with failed searches", () => {
     const A = run("2026-12-22T01-00-00Z", [result("best crm", "us", { text: "Acme", refs: [{ title: "a", link: "https://acme.com/" }] })]);
     const B = run("2026-12-23T01-00-00Z", [result("best crm", "us", { status: "blocked", error: "refused" })]);
