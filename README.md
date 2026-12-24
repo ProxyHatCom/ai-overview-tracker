@@ -69,7 +69,7 @@ The same run as `report.html`:
 
 You need Node 20+ and Google Chrome (or run `npx patchright install chrome`). On a server without a screen install Xvfb (`apt install xvfb`).
 
-**1. Get a proxy.** Google refuses almost every datacenter IP, and AI Overviews differ by country, so you need residential IPs in the countries you track. Any HTTP proxy works (`PROXY_URL`); with [ProxyHat](https://proxyhat.com/?ref=ai-overview-tracker) you get residential IPs in 150+ countries and the tool picks the country and switches exits for you:
+**1. Get a proxy.** Google refuses almost every datacenter IP, and AI Overviews differ by country, so you need residential IPs in the countries you track. Any HTTP proxy works (`PROXY_URL`); with [ProxyHat](https://proxyhat.com/?utm_source=github&utm_medium=referral&utm_campaign=ai-overview-tracker) you get residential IPs in 150+ countries and the tool picks the country and switches exits for you:
 
 ```bash
 export PROXYHAT_USERNAME=...   # proxy user from the ProxyHat dashboard
@@ -225,4 +225,4 @@ npm run build
 
 ## License
 
-MIT. Not affiliated with Google. Made by [ProxyHat](https://proxyhat.com/?ref=ai-overview-tracker) — residential and mobile proxies.
+MIT. Not affiliated with Google. Made by [ProxyHat](https://proxyhat.com/?utm_source=github&utm_medium=referral&utm_campaign=ai-overview-tracker) — residential and mobile proxies.
